@@ -24,3 +24,8 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+
+# IDE & AI Tools
+.idea/
+.vscode/
+.claude/
