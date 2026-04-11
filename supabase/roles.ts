@@ -1,11 +1,13 @@
-import type { UserRole } from "./types";
+import type { UserRole } from './types';
 
-export const VENUE_ROLES: readonly UserRole[] = [
-  "verified_bar",
-  "verified_frat",
-  "admin",
-] as const;
+export const SUPER_ADMIN_ROLE: UserRole = 'super_admin';
+export const VERIFIED_ROLE: UserRole = 'verified';
+export const STUDENT_ROLE: UserRole = 'student';
 
-export function canCreateEvents(role: UserRole | null | undefined): boolean {
-  return role != null && VENUE_ROLES.includes(role);
+export function isSuperAdmin(role: UserRole | null | undefined): boolean {
+  return role === 'super_admin';
+}
+
+export function isVerified(role: UserRole | null | undefined): boolean {
+  return role === 'verified' || role === 'super_admin';
 }

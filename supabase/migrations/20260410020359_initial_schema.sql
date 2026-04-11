@@ -1,98 +1,266 @@
--- Create Enum for Roles
-CREATE TYPE public.user_role AS ENUM ('admin', 'student', 'verified_bar', 'verified_frat');
+-- ============================================================
+-- Party Town — Initial Schema
+-- ============================================================
 
--- Create Users Table (extends Supabase auth.users)
-CREATE TABLE public.users (
-    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-    email TEXT NOT NULL,
-    role public.user_role DEFAULT 'student'::public.user_role NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+-- ENUMS
+CREATE TYPE public.user_role AS ENUM ('super_admin', 'verified', 'student');
+CREATE TYPE public.org_type AS ENUM ('bar', 'fraternity', 'sorority', 'other');
+CREATE TYPE public.event_status AS ENUM ('draft', 'published', 'cancelled');
+
+-- TABLE: profiles (extends auth.users)
+CREATE TABLE public.profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  role public.user_role NOT NULL DEFAULT 'student',
+  display_name TEXT,
+  avatar_url TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Create Events Table
+-- TABLE: organizations
+CREATE TABLE public.organizations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  org_type public.org_type NOT NULL,
+  description TEXT,
+  logo_url TEXT,
+  location TEXT,
+  is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- TABLE: events
 CREATE TABLE public.events (
-    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-    creator_id UUID REFERENCES public.users(id) ON DELETE CASCADE NOT NULL,
-    title TEXT NOT NULL,
-    description TEXT,
-    location TEXT,
-    event_date TIMESTAMP WITH TIME ZONE NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id UUID NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  description TEXT,
+  location TEXT,
+  starts_at TIMESTAMPTZ NOT NULL,
+  ends_at TIMESTAMPTZ,
+  cover_image_url TEXT,
+  status public.event_status NOT NULL DEFAULT 'draft',
+  tags TEXT[] DEFAULT '{}',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Create Messages Table
+-- TABLE: conversations
+CREATE TABLE public.conversations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  participant_a UUID NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  participant_b UUID NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT no_self_conversation CHECK (participant_a != participant_b)
+);
+
+CREATE UNIQUE INDEX unique_conversation
+  ON public.conversations (
+    LEAST(participant_a::TEXT, participant_b::TEXT),
+    GREATEST(participant_a::TEXT, participant_b::TEXT)
+  );
+
+-- TABLE: messages
 CREATE TABLE public.messages (
-    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-    sender_id UUID REFERENCES public.users(id) ON DELETE CASCADE NOT NULL,
-    receiver_id UUID REFERENCES public.users(id) ON DELETE CASCADE NOT NULL,
-    content TEXT NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id UUID NOT NULL REFERENCES public.conversations(id) ON DELETE CASCADE,
+  sender_org_id UUID NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  read_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Enable Row Level Security (RLS)
-ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+-- INDEXES
+CREATE INDEX idx_events_org_id ON public.events(org_id);
+CREATE INDEX idx_events_starts_at ON public.events(starts_at DESC);
+CREATE INDEX idx_events_status ON public.events(status);
+CREATE INDEX idx_events_tags ON public.events USING GIN(tags);
+CREATE INDEX idx_messages_conversation_id ON public.messages(conversation_id);
+CREATE INDEX idx_organizations_owner_id ON public.organizations(owner_id);
+CREATE INDEX idx_organizations_is_verified ON public.organizations(is_verified);
 
--- Helper function to get current user's role securely
-CREATE OR REPLACE FUNCTION public.get_my_role()
-RETURNS public.user_role
-LANGUAGE sql
-SECURITY DEFINER
+-- TRIGGER: auto-create profile on signup
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER SET search_path = public
 AS $$
-  SELECT role FROM public.users WHERE id = auth.uid();
+BEGIN
+  INSERT INTO public.profiles (id, role, display_name)
+  VALUES (
+    NEW.id,
+    'student',
+    COALESCE(NEW.raw_user_meta_data->>'display_name', NULLIF(split_part(NEW.email, '@', 1), ''), 'user')
+  );
+  RETURN NEW;
+END;
 $$;
 
--- ==============================================
--- Users RLS Policies
--- ==============================================
--- Users can read their own profile
-CREATE POLICY "Users can read own profile" ON public.users FOR SELECT USING (auth.uid() = id);
--- Admins have full access
-CREATE POLICY "Admins have full CRUD on users" ON public.users USING (public.get_my_role() = 'admin');
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
--- ==============================================
--- Events RLS Policies
--- ==============================================
--- 1. All roles (Admin, Student, Verified) can SELECT (read) events.
-CREATE POLICY "Anyone can read events" ON public.events FOR SELECT USING (true);
+-- ENABLE RLS
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
 
--- 2. Verified (Bars/Frats) can INSERT events
-CREATE POLICY "Verified can insert events" ON public.events FOR INSERT
-WITH CHECK (
-  auth.uid() = creator_id AND
-  public.get_my_role() IN ('verified_bar', 'verified_frat')
-);
+-- ============================================================
+-- RLS POLICIES: profiles
+-- ============================================================
+CREATE POLICY "profiles_select_authenticated"
+  ON public.profiles FOR SELECT
+  TO authenticated
+  USING (true);
 
--- 3. Verified can UPDATE their own events
-CREATE POLICY "Verified can update own events" ON public.events FOR UPDATE
-USING (auth.uid() = creator_id AND public.get_my_role() IN ('verified_bar', 'verified_frat'))
-WITH CHECK (auth.uid() = creator_id AND public.get_my_role() IN ('verified_bar', 'verified_frat'));
+CREATE POLICY "profiles_update_own"
+  ON public.profiles FOR UPDATE
+  TO authenticated
+  USING (auth.uid() = id);
 
--- 4. Verified can DELETE their own events
-CREATE POLICY "Verified can delete own events" ON public.events FOR DELETE
-USING (auth.uid() = creator_id AND public.get_my_role() IN ('verified_bar', 'verified_frat'));
+-- ============================================================
+-- RLS POLICIES: organizations
+-- ============================================================
+CREATE POLICY "orgs_select_verified"
+  ON public.organizations FOR SELECT
+  USING (is_verified = TRUE);
 
--- 5. Admin full access to events
-CREATE POLICY "Admins have full CRUD on events" ON public.events USING (public.get_my_role() = 'admin');
+CREATE POLICY "orgs_select_own"
+  ON public.organizations FOR SELECT
+  TO authenticated
+  USING (owner_id = auth.uid());
 
--- ==============================================
--- Messages RLS Policies
--- ==============================================
--- 1. Students: No access (no policy granted)
--- 2. Verified: Can SELECT (read) messages where they are sender or receiver
-CREATE POLICY "Verified can read their messages" ON public.messages FOR SELECT
-USING (
-  (auth.uid() = sender_id OR auth.uid() = receiver_id) AND
-  public.get_my_role() IN ('verified_bar', 'verified_frat')
-);
+CREATE POLICY "orgs_insert_authenticated"
+  ON public.organizations FOR INSERT
+  TO authenticated
+  WITH CHECK (owner_id = auth.uid());
 
--- 3. Verified: Can INSERT messages where they are the sender
-CREATE POLICY "Verified can insert messages" ON public.messages FOR INSERT
-WITH CHECK (
-  auth.uid() = sender_id AND
-  public.get_my_role() IN ('verified_bar', 'verified_frat')
-);
+CREATE POLICY "orgs_update_own"
+  ON public.organizations FOR UPDATE
+  TO authenticated
+  USING (owner_id = auth.uid())
+  WITH CHECK (owner_id = auth.uid());
 
--- 4. Admin full access to messages
-CREATE POLICY "Admins have full CRUD on messages" ON public.messages USING (public.get_my_role() = 'admin');
+CREATE POLICY "orgs_update_verification_admin"
+  ON public.organizations FOR UPDATE
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND role = 'super_admin'
+    )
+  );
+
+-- ============================================================
+-- RLS POLICIES: events
+-- ============================================================
+CREATE POLICY "events_select_published"
+  ON public.events FOR SELECT
+  USING (status = 'published');
+
+CREATE POLICY "events_select_own_drafts"
+  ON public.events FOR SELECT
+  TO authenticated
+  USING (
+    org_id IN (
+      SELECT id FROM public.organizations WHERE owner_id = auth.uid()
+    )
+  );
+
+CREATE POLICY "events_insert_verified_owner"
+  ON public.events FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    org_id IN (
+      SELECT id FROM public.organizations
+      WHERE owner_id = auth.uid() AND is_verified = TRUE
+    )
+  );
+
+CREATE POLICY "events_update_own"
+  ON public.events FOR UPDATE
+  TO authenticated
+  USING (
+    org_id IN (
+      SELECT id FROM public.organizations WHERE owner_id = auth.uid()
+    )
+  );
+
+CREATE POLICY "events_delete_own"
+  ON public.events FOR DELETE
+  TO authenticated
+  USING (
+    org_id IN (
+      SELECT id FROM public.organizations WHERE owner_id = auth.uid()
+    )
+  );
+
+-- ============================================================
+-- RLS POLICIES: conversations
+-- ============================================================
+CREATE POLICY "conversations_select_participant"
+  ON public.conversations FOR SELECT
+  TO authenticated
+  USING (
+    participant_a IN (
+      SELECT id FROM public.organizations
+      WHERE owner_id = auth.uid() AND is_verified = TRUE
+    )
+    OR
+    participant_b IN (
+      SELECT id FROM public.organizations
+      WHERE owner_id = auth.uid() AND is_verified = TRUE
+    )
+  );
+
+CREATE POLICY "conversations_insert_verified"
+  ON public.conversations FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    participant_a IN (
+      SELECT id FROM public.organizations
+      WHERE owner_id = auth.uid() AND is_verified = TRUE
+    )
+  );
+
+-- ============================================================
+-- RLS POLICIES: messages
+-- ============================================================
+CREATE POLICY "messages_select_participant"
+  ON public.messages FOR SELECT
+  TO authenticated
+  USING (
+    conversation_id IN (
+      SELECT id FROM public.conversations
+      WHERE
+        participant_a IN (SELECT id FROM public.organizations WHERE owner_id = auth.uid() AND is_verified = TRUE)
+        OR
+        participant_b IN (SELECT id FROM public.organizations WHERE owner_id = auth.uid() AND is_verified = TRUE)
+    )
+  );
+
+CREATE POLICY "messages_insert_participant"
+  ON public.messages FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    sender_org_id IN (
+      SELECT id FROM public.organizations WHERE owner_id = auth.uid() AND is_verified = TRUE
+    )
+    AND
+    conversation_id IN (
+      SELECT id FROM public.conversations
+      WHERE
+        participant_a IN (SELECT id FROM public.organizations WHERE owner_id = auth.uid() AND is_verified = TRUE)
+        OR
+        participant_b IN (SELECT id FROM public.organizations WHERE owner_id = auth.uid() AND is_verified = TRUE)
+    )
+  );
+
+-- ============================================================
+-- REALTIME
+-- ============================================================
+ALTER PUBLICATION supabase_realtime ADD TABLE public.messages;

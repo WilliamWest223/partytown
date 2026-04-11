@@ -1,49 +1,71 @@
--- Partytown core schema (sync with supabase/types.ts)
+-- Party Town — Declarative schema reference (mirrors migrations/20260410020359_initial_schema.sql)
 
-create extension if not exists "pgcrypto";
+-- ENUMS
+CREATE TYPE public.user_role AS ENUM ('super_admin', 'verified', 'student');
+CREATE TYPE public.org_type AS ENUM ('bar', 'fraternity', 'sorority', 'other');
+CREATE TYPE public.event_status AS ENUM ('draft', 'published', 'cancelled');
 
--- App profile linked to auth.users
-create table if not exists public.users (
-  id uuid primary key references auth.users (id) on delete cascade,
-  role text not null default 'student'
-    check (role in ('student', 'verified_bar', 'verified_frat', 'admin')),
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+-- TABLE: profiles (extends auth.users)
+CREATE TABLE public.profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  role public.user_role NOT NULL DEFAULT 'student',
+  display_name TEXT,
+  avatar_url TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-create table if not exists public.events (
-  id uuid primary key default gen_random_uuid(),
-  created_by uuid references public.users (id) on delete set null,
-  title text not null,
-  description text,
-  location text not null default '',
-  event_date timestamptz not null,
-  created_at timestamptz not null default now()
+-- TABLE: organizations
+CREATE TABLE public.organizations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  org_type public.org_type NOT NULL,
+  description TEXT,
+  logo_url TEXT,
+  location TEXT,
+  is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-create index if not exists events_event_date_idx on public.events (event_date asc);
+-- TABLE: events
+CREATE TABLE public.events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id UUID NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  description TEXT,
+  location TEXT,
+  starts_at TIMESTAMPTZ NOT NULL,
+  ends_at TIMESTAMPTZ,
+  cover_image_url TEXT,
+  status public.event_status NOT NULL DEFAULT 'draft',
+  tags TEXT[] DEFAULT '{}',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
-alter table public.users enable row level security;
-alter table public.events enable row level security;
+-- TABLE: conversations
+CREATE TABLE public.conversations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  participant_a UUID NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  participant_b UUID NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT no_self_conversation CHECK (participant_a != participant_b)
+);
 
--- Users: each user can read their own row (role for clients)
-create policy "users_select_own"
-  on public.users for select
-  using (auth.uid() = id);
-
--- Events: public read for campus feed
-create policy "events_select_all"
-  on public.events for select
-  using (true);
-
--- Events: venue roles may create
-create policy "events_insert_venue_roles"
-  on public.events for insert
-  with check (
-    exists (
-      select 1
-      from public.users u
-      where u.id = auth.uid()
-        and u.role in ('verified_bar', 'verified_frat', 'admin')
-    )
+CREATE UNIQUE INDEX unique_conversation
+  ON public.conversations (
+    LEAST(participant_a::TEXT, participant_b::TEXT),
+    GREATEST(participant_a::TEXT, participant_b::TEXT)
   );
+
+-- TABLE: messages
+CREATE TABLE public.messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id UUID NOT NULL REFERENCES public.conversations(id) ON DELETE CASCADE,
+  sender_org_id UUID NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  read_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
