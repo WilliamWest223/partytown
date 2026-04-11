@@ -225,6 +225,10 @@ CREATE POLICY "conversations_insert_verified"
       SELECT id FROM public.organizations
       WHERE owner_id = auth.uid() AND is_verified = TRUE
     )
+    AND
+    participant_b IN (
+      SELECT id FROM public.organizations WHERE is_verified = TRUE
+    )
   );
 
 -- ============================================================
