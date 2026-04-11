@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { EventCard } from "@/components/EventCard";
 import { createClient } from "@/lib/supabase/server";
+import type { Tables } from "../../../../../supabase/types";
 
 export default async function DashboardPage() {
   const supabase = await createClient();

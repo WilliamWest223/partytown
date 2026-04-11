@@ -1,6 +1,8 @@
 import { createServerClient } from '@supabase/ssr'
+import type { CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { Database } from '../../supabase/types'
+
+import type { Database } from '../../supabase/types'
 
 const PROTECTED_PREFIXES = ['/dashboard', '/events', '/messages']
 
@@ -13,7 +15,13 @@ export async function middleware(request: NextRequest) {
     {
       cookies: {
         getAll() { return request.cookies.getAll() },
-        setAll(cookiesToSet) {
+        setAll(
+          cookiesToSet: {
+            name: string
+            value: string
+            options: CookieOptions
+          }[],
+        ) {
           cookiesToSet.forEach(({ name, value, options }) => {
             request.cookies.set(name, value)
             supabaseResponse.cookies.set(name, value, options)
