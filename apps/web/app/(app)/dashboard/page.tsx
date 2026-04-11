@@ -28,8 +28,6 @@ export default async function DashboardPage() {
     canCreate = !!org;
   }
 
-  const currentUserId = user?.id ?? null;
-
   if (error) {
     return (
       <div className="rounded-xl border border-red-900/60 bg-red-950/30 p-6">
