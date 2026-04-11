@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 
 import { CreateEventForm } from "@/components/CreateEventForm";
 import { createClient } from "@/lib/supabase/server";
-import { canCreateEvents } from "../../../../../../supabase/roles";
+import { canCreateEvents } from "@pt/supabase/roles";
+import type { UserRole } from "@pt/supabase/types";
 
 export default async function CreateEventPage() {
   const supabase = await createClient();
@@ -11,7 +12,7 @@ export default async function CreateEventPage() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/dashboard");
+    redirect("/login?next=" + encodeURIComponent("/events/create"));
   }
 
   const { data: profile } = await supabase
@@ -20,7 +21,8 @@ export default async function CreateEventPage() {
     .eq("id", user.id)
     .maybeSingle();
 
-  if (!canCreateEvents(profile?.role)) {
+  const role = (profile as { role: UserRole } | null)?.role;
+  if (!canCreateEvents(role)) {
     redirect("/dashboard");
   }
 

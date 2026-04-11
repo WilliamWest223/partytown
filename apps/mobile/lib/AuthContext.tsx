@@ -34,6 +34,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .eq("id", userId)
       .maybeSingle();
 
+    const {
+      data: { session: current },
+    } = await supabase.auth.getSession();
+    if (current?.user?.id !== userId) {
+      return;
+    }
+
     if (error || !data?.role) {
       setRole(null);
       return;

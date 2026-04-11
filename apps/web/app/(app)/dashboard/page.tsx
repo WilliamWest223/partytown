@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import { EventCard } from "@/components/EventCard";
 import { createClient } from "@/lib/supabase/server";
-import { canCreateEvents } from "../../../../../supabase/roles";
+import { canCreateEvents } from "@pt/supabase/roles";
+import type { Tables, UserRole } from "@pt/supabase/types";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -21,19 +22,24 @@ export default async function DashboardPage() {
       .select("role")
       .eq("id", user.id)
       .maybeSingle();
-    canCreate = canCreateEvents(profile?.role);
+    const role = (profile as { role: UserRole } | null)?.role;
+    canCreate = canCreateEvents(role);
   }
+
+  const currentUserId = user?.id ?? null;
 
   if (error) {
     return (
       <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-900 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
         <p className="font-medium">Could not load events</p>
-        <p className="mt-1 text-sm opacity-90">{error.message}</p>
+        <p className="mt-1 text-sm opacity-90">
+          Something went wrong loading the feed. Please refresh and try again.
+        </p>
       </div>
     );
   }
 
-  const list = events ?? [];
+  const list = (events ?? []) as Tables<"events">[];
 
   if (list.length === 0) {
     return (
@@ -70,7 +76,11 @@ export default async function DashboardPage() {
       <ul className="flex flex-col gap-4">
         {list.map((event) => (
           <li key={event.id}>
-            <EventCard event={event} />
+            <EventCard
+              event={event}
+              currentUserId={currentUserId}
+              canManageEvents={canCreate}
+            />
           </li>
         ))}
       </ul>

@@ -1,7 +1,9 @@
 import Link from "next/link";
 
+import { AuthNav } from "@/components/AuthNav";
 import { createClient } from "@/lib/supabase/server";
-import { canCreateEvents } from "../../../../supabase/roles";
+import { canCreateEvents } from "@pt/supabase/roles";
+import type { UserRole } from "@pt/supabase/types";
 
 export default async function AppGroupLayout({
   children,
@@ -20,7 +22,8 @@ export default async function AppGroupLayout({
       .select("role")
       .eq("id", user.id)
       .maybeSingle();
-    canCreate = canCreateEvents(profile?.role);
+    const role = (profile as { role: UserRole } | null)?.role;
+    canCreate = canCreateEvents(role);
   }
 
   return (
@@ -48,6 +51,7 @@ export default async function AppGroupLayout({
                 Create
               </Link>
             ) : null}
+            <AuthNav signedIn={!!user} />
           </nav>
         </div>
       </header>

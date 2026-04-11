@@ -1,4 +1,6 @@
-import type { Tables } from "../../../supabase/types";
+import type { Tables } from "@pt/supabase/types";
+
+import { DeleteEventButton } from "./DeleteEventButton";
 
 type EventRow = Tables<"events">;
 
@@ -13,7 +15,20 @@ function formatEventWhen(iso: string) {
   }).format(d);
 }
 
-export function EventCard({ event }: { event: EventRow }) {
+export function EventCard({
+  event,
+  currentUserId = null,
+  canManageEvents = false,
+}: {
+  event: EventRow;
+  currentUserId?: string | null;
+  canManageEvents?: boolean;
+}) {
+  const showDelete =
+    Boolean(canManageEvents) &&
+    Boolean(currentUserId) &&
+    event.created_by === currentUserId;
+
   return (
     <article className="group relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/80 p-5 shadow-sm ring-1 ring-black/5 transition hover:border-violet-300/60 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-950/60 dark:ring-white/10 dark:hover:border-violet-500/40">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-violet-400/50 to-transparent opacity-0 transition group-hover:opacity-100" />
@@ -43,6 +58,7 @@ export function EventCard({ event }: { event: EventRow }) {
           {event.description}
         </p>
       ) : null}
+      {showDelete ? <DeleteEventButton eventId={event.id} /> : null}
     </article>
   );
 }

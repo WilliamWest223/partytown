@@ -17,6 +17,7 @@ import {
 
 import { useAuth } from "../../lib/AuthContext";
 import { supabase } from "../../lib/supabase";
+import { validateCreateEventFields } from "../../../../supabase/createEventValidation";
 import { canCreateEvents } from "../../../../supabase/roles";
 import type { TablesInsert } from "../../../../supabase/types";
 
@@ -54,18 +55,23 @@ export default function CreateEventScreen() {
 
   const submit = async () => {
     setError(null);
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle) {
-      setError("Title is required.");
+    const parsed = validateCreateEventFields({
+      title,
+      description,
+      location,
+      eventDateRaw: eventDate.toISOString(),
+    });
+    if (!parsed.ok) {
+      setError(parsed.error);
       return;
     }
 
     setSubmitting(true);
     const row: TablesInsert<"events"> = {
-      title: trimmedTitle,
-      description: description.trim().length > 0 ? description.trim() : null,
-      location: location.trim().length > 0 ? location.trim() : "",
-      event_date: eventDate.toISOString(),
+      title: parsed.value.title,
+      description: parsed.value.description,
+      location: parsed.value.location,
+      event_date: parsed.value.eventDateIso,
       created_by: user.id,
     };
 
@@ -73,7 +79,7 @@ export default function CreateEventScreen() {
     setSubmitting(false);
 
     if (insertError) {
-      setError(insertError.message);
+      setError("Could not create the event. Please try again.");
       return;
     }
     setDone(true);
