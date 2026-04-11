@@ -108,7 +108,10 @@ export async function createEvent(
   const { error } = await supabase.from("events").insert(row);
 
   if (error) {
-    return { ok: false, error: error.message };
+    return {
+      ok: false,
+      error: "Could not create the event. Please try again.",
+    };
   }
 
   revalidatePath("/dashboard");

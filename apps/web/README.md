@@ -1,5 +1,11 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Environment
+
+1. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Supabase → Project Settings → API).
+2. In Supabase → Authentication → URL configuration, set the site URL and add redirect URLs including `http://localhost:3000/auth/callback` and your production `/auth/callback`.
+3. Run the SQL in the repo root `supabase/schema.sql` in the Supabase SQL Editor (trigger + RLS policies).
+
 ## Getting Started
 
 First, run the development server:

@@ -31,7 +31,9 @@ export default function EventsFeedScreen() {
       .order("event_date", { ascending: true });
 
     if (qError) {
-      setError(qError.message);
+      setError(
+        "Something went wrong loading the feed. Pull to refresh and try again.",
+      );
       setEvents([]);
       return;
     }
