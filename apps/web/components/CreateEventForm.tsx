@@ -18,91 +18,111 @@ export function CreateEventForm() {
   return (
     <form
       action={formAction}
-      className="space-y-6 rounded-2xl border border-zinc-200/80 bg-white/90 p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950/60"
+      className="overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl shadow-black/60"
     >
-      <div className="space-y-2">
-        <label
-          htmlFor="title"
-          className="text-sm font-medium text-zinc-800 dark:text-zinc-200"
-        >
-          Title
-        </label>
-        <input
-          id="title"
-          name="title"
-          required
-          disabled={pending}
-          placeholder="Friday night social"
-          className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none ring-violet-500/30 transition focus:border-violet-500 focus:ring-4 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-        />
+      {/* Form fields */}
+      <div className="space-y-0 divide-y divide-border">
+        {/* Title */}
+        <div className="px-6 py-5">
+          <label
+            htmlFor="title"
+            className="mb-2 block text-xs font-bold uppercase tracking-widest text-text-muted"
+          >
+            Event Title
+          </label>
+          <input
+            id="title"
+            name="title"
+            required
+            disabled={pending}
+            placeholder="Friday Night Social"
+            className="w-full bg-transparent text-lg font-bold text-text placeholder-text-muted/40 outline-none transition disabled:opacity-60"
+          />
+        </div>
+
+        {/* Date & time */}
+        <div className="px-6 py-5">
+          <label
+            htmlFor="starts_at"
+            className="mb-2 block text-xs font-bold uppercase tracking-widest text-text-muted"
+          >
+            Date &amp; Time
+          </label>
+          <input
+            id="starts_at"
+            name="starts_at"
+            type="datetime-local"
+            required
+            disabled={pending}
+            className="w-full bg-transparent text-sm text-text outline-none transition [color-scheme:dark] disabled:opacity-60"
+          />
+        </div>
+
+        {/* Location */}
+        <div className="px-6 py-5">
+          <label
+            htmlFor="location"
+            className="mb-2 block text-xs font-bold uppercase tracking-widest text-text-muted"
+          >
+            Location
+          </label>
+          <input
+            id="location"
+            name="location"
+            disabled={pending}
+            placeholder="123 Greek Row or venue name"
+            className="w-full bg-transparent text-sm text-text placeholder-text-muted/40 outline-none transition disabled:opacity-60"
+          />
+        </div>
+
+        {/* Description */}
+        <div className="px-6 py-5">
+          <label
+            htmlFor="description"
+            className="mb-2 block text-xs font-bold uppercase tracking-widest text-text-muted"
+          >
+            Description
+          </label>
+          <textarea
+            id="description"
+            name="description"
+            rows={5}
+            disabled={pending}
+            placeholder="What to expect, dress code, cover charge, age requirements…"
+            className="w-full resize-none bg-transparent text-sm leading-relaxed text-text placeholder-text-muted/40 outline-none transition disabled:opacity-60"
+          />
+        </div>
       </div>
 
-      <div className="space-y-2">
-        <label
-          htmlFor="event_date"
-          className="text-sm font-medium text-zinc-800 dark:text-zinc-200"
-        >
-          Date &amp; time
-        </label>
-        <input
-          id="event_date"
-          name="event_date"
-          type="datetime-local"
-          required
-          disabled={pending}
-          className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none ring-violet-500/30 transition focus:border-violet-500 focus:ring-4 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-        />
-      </div>
+      {/* Error state */}
+      {state.error && (
+        <div className="mx-6 mb-2 mt-4 rounded-lg border border-red-900/50 bg-red-950/40 px-4 py-3">
+          <p className="text-sm font-medium text-red-300" role="alert">
+            {state.error}
+          </p>
+        </div>
+      )}
 
-      <div className="space-y-2">
-        <label
-          htmlFor="location"
-          className="text-sm font-medium text-zinc-800 dark:text-zinc-200"
-        >
-          Location
-        </label>
-        <input
-          id="location"
-          name="location"
+      {/* Submit */}
+      <div className="border-t border-border bg-surface-2 px-6 py-4">
+        <button
+          type="submit"
           disabled={pending}
-          placeholder="123 Greek Row or venue name"
-          className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none ring-violet-500/30 transition focus:border-violet-500 focus:ring-4 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-        />
-      </div>
-
-      <div className="space-y-2">
-        <label
-          htmlFor="description"
-          className="text-sm font-medium text-zinc-800 dark:text-zinc-200"
+          className="relative w-full overflow-hidden rounded-xl bg-accent py-3.5 text-sm font-black uppercase tracking-widest text-white transition hover:bg-accent-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Description
-        </label>
-        <textarea
-          id="description"
-          name="description"
-          rows={4}
-          disabled={pending}
-          placeholder="What to expect, dress code, cover, etc."
-          className="w-full resize-y rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none ring-violet-500/30 transition focus:border-violet-500 focus:ring-4 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-        />
-      </div>
-
-      {state.error ? (
-        <p
-          className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200"
-          role="alert"
-        >
-          {state.error}
+          {pending ? (
+            <span className="flex items-center justify-center gap-2">
+              <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+              Publishing…
+            </span>
+          ) : (
+            "Publish Event"
+          )}
+        </button>
+        <p className="mt-3 text-center text-xs text-text-muted">
+          Your event will be visible to all students on the feed.
         </p>
-      ) : null}
-
-      <button
-        type="submit"
-        disabled={pending}
-        className="inline-flex w-full items-center justify-center rounded-full bg-violet-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {pending ? "Publishing…" : "Publish event"}
-      </button>
+      </div>
     </form>
   );
 }

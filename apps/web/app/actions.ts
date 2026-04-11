@@ -1,10 +1,56 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
-import { canCreateEvents } from "../../../supabase/roles";
 import type { TablesInsert } from "../../../supabase/types";
+
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+
+export async function login(formData: FormData) {
+  const supabase = await createClient();
+  const email = String(formData.get("email") ?? "");
+  const password = String(formData.get("password") ?? "");
+
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+  if (error) {
+    redirect(`/login?message=${encodeURIComponent(error.message)}`);
+  }
+
+  redirect("/dashboard");
+}
+
+export async function signup(formData: FormData) {
+  const supabase = await createClient();
+  const email = String(formData.get("email") ?? "");
+  const password = String(formData.get("password") ?? "");
+
+  const { data, error } = await supabase.auth.signUp({ email, password });
+
+  if (error) {
+    redirect(`/signup?message=${encodeURIComponent(error.message)}`);
+  }
+
+  // If email confirmation is disabled (local dev or Supabase project setting),
+  // a session is returned immediately — redirect straight to the app.
+  if (data.session) {
+    redirect("/dashboard");
+  }
+
+  redirect(
+    `/signup?message=${encodeURIComponent("Check your email to confirm your account.")}`,
+  );
+}
+
+export async function signout() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/login");
+}
+
+// ─── Events ───────────────────────────────────────────────────────────────────
 
 export type CreateEventState = {
   ok: boolean;
@@ -24,42 +70,39 @@ export async function createEvent(
     return { ok: false, error: "You must be signed in to create an event." };
   }
 
-  const { data: profile } = await supabase
-    .from("users")
-    .select("role")
-    .eq("id", user.id)
+  const { data: org } = await supabase
+    .from("organizations")
+    .select("id")
+    .eq("owner_id", user.id)
+    .eq("is_verified", true)
     .maybeSingle();
 
-  if (!canCreateEvents(profile?.role)) {
+  if (!org) {
     return {
       ok: false,
-      error: "Only verified venues and admins can create events.",
+      error: "Only verified venue owners can create events.",
     };
   }
 
   const title = String(formData.get("title") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   const location = String(formData.get("location") ?? "").trim();
-  const eventDateRaw = String(formData.get("event_date") ?? "").trim();
+  const startsAtRaw = String(formData.get("starts_at") ?? "").trim();
 
-  if (!title) {
-    return { ok: false, error: "Title is required." };
-  }
-  if (!eventDateRaw) {
-    return { ok: false, error: "Date and time is required." };
-  }
+  if (!title) return { ok: false, error: "Title is required." };
+  if (!startsAtRaw) return { ok: false, error: "Date and time is required." };
 
-  const eventDate = new Date(eventDateRaw);
-  if (Number.isNaN(eventDate.getTime())) {
+  const startsAt = new Date(startsAtRaw);
+  if (Number.isNaN(startsAt.getTime())) {
     return { ok: false, error: "Invalid date and time." };
   }
 
   const row: TablesInsert<"events"> = {
+    org_id: org.id,
     title,
     description: description.length > 0 ? description : null,
-    location: location.length > 0 ? location : "",
-    event_date: eventDate.toISOString(),
-    created_by: user.id,
+    location: location.length > 0 ? location : null,
+    starts_at: startsAt.toISOString(),
   };
 
   const { error } = await supabase.from("events").insert(row);
@@ -69,6 +112,11 @@ export async function createEvent(
   }
 
   revalidatePath("/dashboard");
-  revalidatePath("/events/create");
   return { ok: true };
+}
+
+// ─── Messages (stub — org-to-org, full impl pending) ─────────────────────────
+
+export async function sendMessage(_prev: unknown, _formData: FormData) {
+  redirect("/messages");
 }

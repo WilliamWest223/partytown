@@ -1,48 +1,154 @@
+import Link from "next/link";
+
 import type { Tables } from "../../../supabase/types";
 
 type EventRow = Tables<"events">;
 
-function formatEventWhen(iso: string) {
-  const d = new Date(iso);
+function formatDate(iso: string) {
   return new Intl.DateTimeFormat(undefined, {
     weekday: "short",
     month: "short",
     day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(d);
+  }).format(new Date(iso));
 }
 
-export function EventCard({ event }: { event: EventRow }) {
+function formatTime(iso: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+function isTonight(iso: string) {
+  const event = new Date(iso);
+  const now = new Date();
   return (
-    <article className="group relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/80 p-5 shadow-sm ring-1 ring-black/5 transition hover:border-violet-300/60 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-950/60 dark:ring-white/10 dark:hover:border-violet-500/40">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-violet-400/50 to-transparent opacity-0 transition group-hover:opacity-100" />
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    event.getFullYear() === now.getFullYear() &&
+    event.getMonth() === now.getMonth() &&
+    event.getDate() === now.getDate()
+  );
+}
+
+function isTomorrow(iso: string) {
+  const event = new Date(iso);
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return (
+    event.getFullYear() === tomorrow.getFullYear() &&
+    event.getMonth() === tomorrow.getMonth() &&
+    event.getDate() === tomorrow.getDate()
+  );
+}
+
+function getWhenLabel(iso: string): string {
+  if (isTonight(iso)) return "Tonight";
+  if (isTomorrow(iso)) return "Tomorrow";
+  return formatDate(iso);
+}
+
+export function EventCard({
+  event,
+  index,
+}: {
+  event: EventRow;
+  index?: number;
+}) {
+  const tonight = isTonight(event.starts_at);
+
+  return (
+    <Link href={`/events/${event.id}`} className="group block py-4">
+      <article className="relative flex items-start gap-5">
+        {/* Left accent bar — thickens and brightens on hover */}
+        <div className="relative flex flex-col items-center pt-0.5 select-none">
+          <div className="h-full w-0.5 rounded-full bg-border transition-all duration-200 group-hover:bg-accent group-hover:w-[3px]" />
+        </div>
+
+        {/* Card body */}
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+          {/* Top row: date label + time */}
+          <div className="flex items-center gap-2.5 mb-2">
+            <span
+              className={[
+                "font-mono text-[11px] font-semibold uppercase tracking-[0.15em]",
+                tonight ? "text-accent" : "text-text-muted",
+              ].join(" ")}
+            >
+              {getWhenLabel(event.starts_at)}
+            </span>
+            <span className="text-border select-none">&middot;</span>
+            <span className="font-mono text-[11px] font-semibold tracking-wide text-text-muted">
+              {formatTime(event.starts_at)}
+            </span>
+            {tonight && (
+              <span className="rounded-full bg-accent/10 border border-accent/30 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-accent">
+                Tonight
+              </span>
+            )}
+          </div>
+
+          {/* Title */}
+          <h2 className="text-xl font-black leading-tight tracking-[-0.03em] text-text transition-colors duration-150 group-hover:text-accent">
             {event.title}
           </h2>
-          <p className="mt-1 text-sm text-violet-600 dark:text-violet-400">
-            {formatEventWhen(event.event_date)}
-          </p>
+
+          {/* Location + description row */}
+          <div className="mt-2 flex flex-col gap-1">
+            {event.location && (
+              <p className="flex items-center gap-1.5 text-sm text-text-muted">
+                <svg
+                  className="h-3.5 w-3.5 shrink-0 text-text-muted/60"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+                  />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"
+                  />
+                </svg>
+                <span className="font-medium text-text/80">{event.location}</span>
+              </p>
+            )}
+            {event.description && (
+              <p className="line-clamp-2 text-sm leading-relaxed text-text-muted">
+                {event.description}
+              </p>
+            )}
+          </div>
+
+          {/* Tags */}
+          {event.tags && event.tags.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {event.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-sm border border-border bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-text-muted"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
-        <span className="shrink-0 rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300">
-          Event
-        </span>
-      </div>
-      {event.location ? (
-        <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
-          <span className="font-medium text-zinc-800 dark:text-zinc-200">
-            Where:{" "}
-          </span>
-          {event.location}
-        </p>
-      ) : null}
-      {event.description ? (
-        <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-          {event.description}
-        </p>
-      ) : null}
-    </article>
+
+        {/* Right: index number (decorative) */}
+        {index !== undefined && (
+          <div
+            className="shrink-0 pt-0.5 font-mono text-2xl font-black leading-none tracking-tight text-border transition-colors duration-200 group-hover:text-accent/30 select-none"
+            aria-hidden="true"
+          >
+            {String(index + 1).padStart(2, "0")}
+          </div>
+        )}
+      </article>
+    </Link>
   );
 }

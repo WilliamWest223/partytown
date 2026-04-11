@@ -2,78 +2,106 @@ import Link from "next/link";
 
 import { EventCard } from "@/components/EventCard";
 import { createClient } from "@/lib/supabase/server";
-import { canCreateEvents } from "../../../../../supabase/roles";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
+
   const { data: events, error } = await supabase
     .from("events")
     .select("*")
-    .order("event_date", { ascending: true });
+    .eq("status", "published")
+    .order("starts_at", { ascending: true });
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
   let canCreate = false;
   if (user) {
-    const { data: profile } = await supabase
-      .from("users")
-      .select("role")
-      .eq("id", user.id)
+    const { data: org } = await supabase
+      .from("organizations")
+      .select("id")
+      .eq("owner_id", user.id)
+      .eq("is_verified", true)
       .maybeSingle();
-    canCreate = canCreateEvents(profile?.role);
+    canCreate = !!org;
   }
 
   if (error) {
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-900 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
-        <p className="font-medium">Could not load events</p>
-        <p className="mt-1 text-sm opacity-90">{error.message}</p>
+      <div className="rounded-xl border border-red-900/60 bg-red-950/30 p-6">
+        <p className="font-bold text-red-200">Could not load events</p>
+        <p className="mt-1 text-sm text-red-300/70">{error.message}</p>
       </div>
     );
   }
 
   const list = events ?? [];
 
-  if (list.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-zinc-300 bg-white/60 px-6 py-16 text-center dark:border-zinc-700 dark:bg-zinc-900/40">
-        <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-          No events yet
-        </p>
-        <p className="mt-2 max-w-sm text-sm text-zinc-600 dark:text-zinc-400">
-          When venues publish parties and gatherings, they will show up here in
-          order by date.
-        </p>
-        {canCreate ? (
+  return (
+    <div className="space-y-8">
+      {/* Page header */}
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          {/* Eyebrow */}
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-accent">
+            Live &mdash; {list.length} upcoming
+          </p>
+          <h1 className="text-4xl font-black leading-none tracking-[-0.04em] text-text">
+            WHAT&rsquo;S ON
+          </h1>
+          <p className="pt-1 text-sm text-text-muted">
+            Soonest first &middot; All venues on campus
+          </p>
+        </div>
+
+        {canCreate && (
           <Link
             href="/events/create"
-            className="mt-6 inline-flex items-center justify-center rounded-full bg-violet-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-violet-500"
+            className="shrink-0 rounded-lg bg-accent px-5 py-2.5 text-sm font-bold text-white transition-colors duration-150 hover:bg-accent-hover"
           >
-            Create an event
+            + Post event
           </Link>
-        ) : null}
+        )}
       </div>
-    );
-  }
 
+      {/* Divider */}
+      <div className="h-px bg-border" />
+
+      {/* Content */}
+      {list.length === 0 ? (
+        <EmptyState />
+      ) : (
+        <ul className="flex flex-col divide-y divide-border">
+          {list.map((event, index) => (
+            <li key={event.id} className="py-1 first:pt-0 last:pb-0">
+              <EventCard event={event} index={index} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function EmptyState() {
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-          Campus feed
-        </h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Upcoming events, soonest first.
-        </p>
+    <div className="flex flex-col items-center justify-center py-24 text-center">
+      {/* Large decorative number */}
+      <div
+        className="mb-6 font-black text-[7rem] leading-none tracking-[-0.05em] text-border select-none"
+        aria-hidden="true"
+      >
+        00
       </div>
-      <ul className="flex flex-col gap-4">
-        {list.map((event) => (
-          <li key={event.id}>
-            <EventCard event={event} />
-          </li>
-        ))}
-      </ul>
+      <p className="text-xl font-black tracking-[-0.02em] text-text">
+        Nothing yet.
+      </p>
+      <p className="mt-2 max-w-xs text-sm leading-relaxed text-text-muted">
+        When venues post events, they&rsquo;ll show up here — soonest first.
+      </p>
+      {/* Decorative accent line */}
+      <div className="mt-8 h-px w-16 bg-accent" />
     </div>
   );
 }

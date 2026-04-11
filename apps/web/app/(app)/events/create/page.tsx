@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 
 import { CreateEventForm } from "@/components/CreateEventForm";
 import { createClient } from "@/lib/supabase/server";
-import { canCreateEvents } from "../../../../../../supabase/roles";
 
 export default async function CreateEventPage() {
   const supabase = await createClient();
@@ -10,30 +9,41 @@ export default async function CreateEventPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    redirect("/dashboard");
-  }
+  if (!user) redirect("/dashboard");
 
-  const { data: profile } = await supabase
-    .from("users")
-    .select("role")
-    .eq("id", user.id)
+  const { data: org } = await supabase
+    .from("organizations")
+    .select("id")
+    .eq("owner_id", user.id)
+    .eq("is_verified", true)
     .maybeSingle();
 
-  if (!canCreateEvents(profile?.role)) {
-    redirect("/dashboard");
-  }
+  if (!org) redirect("/dashboard");
 
   return (
-    <div className="mx-auto max-w-lg space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-          New event
+    <div className="mx-auto max-w-lg py-4">
+      {/* Header */}
+      <div className="mb-10">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="h-px flex-1 bg-border" />
+          <span className="text-xs font-bold uppercase tracking-widest text-text-muted">
+            Venue Portal
+          </span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
+
+        <div className="mb-4 h-1 w-12 rounded-full bg-accent" />
+
+        <h1 className="text-4xl font-black uppercase tracking-tight text-text">
+          New{" "}
+          <span className="text-accent">Event</span>
         </h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Publish a listing for your venue. Students will see it on the feed.
+        <p className="mt-2 text-sm leading-relaxed text-text-muted">
+          Publish a listing for your venue.{" "}
+          <span className="text-text">Students will see it on the feed.</span>
         </p>
       </div>
+
       <CreateEventForm />
     </div>
   );

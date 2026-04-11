@@ -1,7 +1,7 @@
 import Link from "next/link";
 
+import { signout } from "@/app/actions";
 import { createClient } from "@/lib/supabase/server";
-import { canCreateEvents } from "../../../../supabase/roles";
 
 export default async function AppGroupLayout({
   children,
@@ -15,43 +15,64 @@ export default async function AppGroupLayout({
 
   let canCreate = false;
   if (user) {
-    const { data: profile } = await supabase
-      .from("users")
-      .select("role")
-      .eq("id", user.id)
+    const { data: org } = await supabase
+      .from("organizations")
+      .select("id")
+      .eq("owner_id", user.id)
+      .eq("is_verified", true)
       .maybeSingle();
-    canCreate = canCreateEvents(profile?.role);
+    canCreate = !!org;
   }
 
   return (
-    <div className="min-h-full bg-zinc-50 dark:bg-zinc-950">
-      <header className="sticky top-0 z-10 border-b border-zinc-200/80 bg-white/80 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/80">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-4 px-4">
+    <div className="min-h-full bg-background">
+      <header className="sticky top-0 z-50 border-b border-border bg-background/90 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-6 px-4">
+          {/* Logo */}
           <Link
             href="/dashboard"
-            className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-50"
+            className="group flex items-center gap-3 focus-visible:outline-none"
           >
-            Partytown
+            {/* Red pip */}
+            <span className="block h-5 w-1 rounded-full bg-accent transition-all duration-200 group-hover:h-7" />
+            <span className="text-xl font-black tracking-[-0.04em] text-text">
+              PARTY<span className="text-accent">TOWN</span>
+            </span>
           </Link>
-          <nav className="flex items-center gap-4 text-sm">
+
+          {/* Nav */}
+          <nav className="flex items-center gap-2 text-sm font-medium">
             <Link
               href="/dashboard"
-              className="text-zinc-600 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+              className="rounded-md px-3 py-1.5 text-text-muted transition-colors duration-150 hover:bg-surface hover:text-text"
             >
               Feed
             </Link>
-            {canCreate ? (
+
+            {canCreate && (
               <Link
                 href="/events/create"
-                className="font-medium text-violet-600 transition hover:text-violet-700 dark:text-violet-400 dark:hover:text-violet-300"
+                className="rounded-md bg-accent px-4 py-1.5 font-bold text-white transition-colors duration-150 hover:bg-accent-hover"
               >
-                Create
+                + Create
               </Link>
-            ) : null}
+            )}
+
+            {user && (
+              <form action={signout}>
+                <button
+                  type="submit"
+                  className="rounded-md border border-border px-3 py-1.5 text-text-muted transition-colors duration-150 hover:border-text/30 hover:text-text"
+                >
+                  Sign out
+                </button>
+              </form>
+            )}
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-4 py-8">{children}</main>
+
+      <main className="mx-auto max-w-3xl px-4 py-10">{children}</main>
     </div>
   );
 }
