@@ -29,3 +29,11 @@ Thumbs.db
 .idea/
 .vscode/
 .claude/
+
+# Playwright MCP artifacts
+.playwright-mcp/
+screenshot-*.png
+screenshot-*.jpg
+
+# Superpowers / AI planning docs
+docs/superpowers/
