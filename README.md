@@ -1,28 +1,34 @@
-# 🪩 Party Town
+# Party Town
 
-**Party Town** is a full-stack social connectivity platform engineered specifically to unify college campuses across America. By bridging the gap between students, fraternities, and local venues, Party Town eliminates social friction and creates a centralized, real-time hub for campus life.
+Party Town is a full-stack social app for college campuses. It puts students,
+fraternities, and local venues in one place, with a live feed of what's going
+on around campus.
 
-## 🚀 Architecture
+## Architecture
 
-Party Town is built on a high-performance monorepo architecture, ensuring rapid prototyping without compromising cross-platform stability.
+It's a monorepo with a web app, a mobile app, and a Supabase backend.
 
-- **Frontend (Web):** Next.js 16 (React Server Components, App Router) & Tailwind CSS v4.
-- **Frontend (Mobile):** React Native (Expo Router) for seamless iOS and Android native applications.
-- **Backend Auth & Database:** Supabase (PostgreSQL). We utilize strict Row Level Security (RLS) policies to reliably isolate student datasets from official venue metrics.
+- Web: Next.js 16 (React Server Components, App Router) and Tailwind CSS v4.
+- Mobile: React Native with Expo Router, for iOS and Android.
+- Auth and database: Supabase (PostgreSQL). Strict Row Level Security (RLS)
+  policies keep student data separate from venue metrics.
 
-## 🛡️ Security & Role Segregation
-Party Town implements out-of-the-box granular access control:
-- **Students:** Real-time visibility of global campus event feeds.
-- **Verified Venues (Bars/Frats):** Full authority to publish, modify, and delete their own events. Direct messaging pipelines enable secure communication.
-- **Admins:** Absolute platform oversight and user moderation.
+## Roles and access
 
-## 📦 Getting Started
+What you can do depends on your account type:
+
+- Students see the campus event feeds in real time.
+- Verified venues (bars and frats) can publish, edit, and delete their own
+  events. They also get direct messaging.
+- Admins can see the whole platform and moderate users.
+
+## Getting started
 
 ### Prerequisites
 - Node.js (v18+)
 - Local Supabase CLI
 
-### 1. Database & Backend Setup
+### 1. Database and backend setup
 ```bash
 # Start the local database and apply the initial schema migrations
 npx supabase start
@@ -31,7 +37,7 @@ npx supabase start
 npx supabase gen types typescript --local > supabase/types.ts
 ```
 
-### 2. Web Application
+### 2. Web app
 ```bash
 cd apps/web
 npm install
@@ -39,7 +45,7 @@ npm run dev
 # Running on http://localhost:3000
 ```
 
-### 3. Mobile Application
+### 3. Mobile app
 ```bash
 cd apps/mobile
 npm install
