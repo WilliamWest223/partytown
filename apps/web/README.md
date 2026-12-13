@@ -4,7 +4,7 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 1. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Supabase → Project Settings → API).
 2. In Supabase → Authentication → URL configuration, set the site URL and add redirect URLs including `http://localhost:3000/auth/callback` and your production `/auth/callback`.
-3. In the Supabase SQL Editor, run `supabase/migrations/20260410020359_initial_schema.sql` from the repo (schema + RLS + profile trigger).
+3. In the Supabase SQL Editor, run every file in `supabase/migrations/` in filename order (schema + RLS + profile trigger, then the privileged-column guards).
 4. Optional: after signing up with `demo@partytown.test`, run `supabase/seed_dev_data.sql` for fake venues/events. See the root **`CLAUDE.md`** for full steps.
 
 ## Getting Started

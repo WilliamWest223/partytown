@@ -42,7 +42,7 @@ Supabase is the backend. The **authoritative schema** for the current app is in 
 ### 1. Supabase project
 
 1. Create a project at [supabase.com](https://supabase.com) (or use an existing dev project).
-2. Open **SQL** → **New query**, paste the contents of `supabase/migrations/20260410020359_initial_schema.sql`, and **Run** (creates `profiles`, `organizations`, `events`, RLS, and the `handle_new_user` trigger).
+2. Open **SQL** → **New query**, paste and **Run** each file in `supabase/migrations/` in filename order (`20260410020359_initial_schema.sql`, then `20261212000000_lock_privileged_columns.sql`) (creates `profiles`, `organizations`, `events`, RLS, and the `handle_new_user` trigger).
 
 ### 2. Web environment (`apps/web`)
 

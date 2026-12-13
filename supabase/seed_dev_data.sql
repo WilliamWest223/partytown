@@ -5,7 +5,7 @@
 -- It runs with elevated privileges and bypasses RLS.
 --
 -- BEFORE YOU RUN:
--- 1. Apply the schema migration: `supabase/migrations/20260410020359_initial_schema.sql`
+-- 1. Apply the schema migrations in `supabase/migrations/` (in filename order)
 -- 2. In the web app, sign up once with:
 --      Email:    demo@partytown.test
 --      Password: (anything that meets your Supabase password rules, e.g. DemoTest123!)
