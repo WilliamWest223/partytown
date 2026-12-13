@@ -2,57 +2,91 @@ import { useEffect, useState, useRef } from 'react'
 import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native'
 import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../../lib/AuthContext'
+import type { Database } from '../../../../supabase/types'
 
-type Message = {
-  id: string
-  content: string
-  sender_id: string
-  receiver_id: string
-  created_at: string
-  sender: { email: string } | null
-  receiver: { email: string } | null
-}
+type Message = Database['public']['Tables']['messages']['Row']
+type Org = { id: string; name: string }
 
-type VerifiedUser = { id: string; email: string }
-
+// Messaging is org-to-org: only owners of a verified organization can take part (RLS).
 export default function MessagesScreen() {
   const { session } = useAuth()
+  const [myOrg, setMyOrg] = useState<Org | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
-  const [verifiedUsers, setVerifiedUsers] = useState<VerifiedUser[]>([])
-  const [selectedUser, setSelectedUser] = useState<VerifiedUser | null>(null)
+  const [verifiedUsers, setVerifiedUsers] = useState<Org[]>([])
+  const [selectedUser, setSelectedUser] = useState<Org | null>(null)
+  const [conversationId, setConversationId] = useState<string | null>(null)
   const [content, setContent] = useState('')
   const flatListRef = useRef<FlatList>(null)
 
   useEffect(() => {
     if (!session?.user) return
-    supabase
-      .from('users')
-      .select('id, email')
-      .in('role', ['verified_bar', 'verified_frat', 'admin'])
-      .neq('id', session.user.id)
-      .then(({ data }) => setVerifiedUsers(data ?? []))
-    loadMessages()
+    const userId = session.user.id
+    void (async () => {
+      const { data: own } = await supabase
+        .from('organizations')
+        .select('id, name')
+        .eq('owner_id', userId)
+        .eq('is_verified', true)
+        .maybeSingle()
+      setMyOrg(own ?? null)
+      if (!own) return
+      const { data: others } = await supabase
+        .from('organizations')
+        .select('id, name')
+        .eq('is_verified', true)
+        .neq('id', own.id)
+      setVerifiedUsers(others ?? [])
+    })()
   }, [session])
 
-  async function loadMessages() {
-    if (!session?.user) return
+  useEffect(() => {
+    setConversationId(null)
+    setMessages([])
+    if (!myOrg || !selectedUser) return
+    void (async () => {
+      const { data: convo } = await supabase
+        .from('conversations')
+        .select('id')
+        .or(
+          `and(participant_a.eq.${myOrg.id},participant_b.eq.${selectedUser.id}),` +
+            `and(participant_a.eq.${selectedUser.id},participant_b.eq.${myOrg.id})`,
+        )
+        .maybeSingle()
+      if (!convo) return
+      setConversationId(convo.id)
+      await loadMessages(convo.id)
+    })()
+  }, [myOrg, selectedUser])
+
+  async function loadMessages(id: string) {
     const { data } = await supabase
       .from('messages')
-      .select('*, sender:users!messages_sender_id_fkey(email), receiver:users!messages_receiver_id_fkey(email)')
-      .or(`sender_id.eq.${session.user.id},receiver_id.eq.${session.user.id}`)
+      .select('*')
+      .eq('conversation_id', id)
       .order('created_at', { ascending: true })
-    setMessages((data as unknown as Message[]) ?? [])
+    setMessages(data ?? [])
   }
 
   async function handleSend() {
-    if (!content.trim() || !selectedUser || !session?.user) return
+    if (!content.trim() || !selectedUser || !myOrg) return
+    let id = conversationId
+    if (!id) {
+      const { data: created } = await supabase
+        .from('conversations')
+        .insert({ participant_a: myOrg.id, participant_b: selectedUser.id })
+        .select('id')
+        .single()
+      if (!created) return
+      id = created.id
+      setConversationId(id)
+    }
     await supabase.from('messages').insert({
-      sender_id: session.user.id,
-      receiver_id: selectedUser.id,
-      content: content.trim(),
+      conversation_id: id,
+      sender_org_id: myOrg.id,
+      body: content.trim(),
     })
     setContent('')
-    loadMessages()
+    await loadMessages(id)
   }
 
   return (
@@ -69,7 +103,7 @@ export default function MessagesScreen() {
               onPress={() => setSelectedUser(item)}
             >
               <Text style={[styles.userPillText, selectedUser?.id === item.id && styles.userPillTextActive]}>
-                {item.email.split('@')[0]}
+                {item.name}
               </Text>
             </TouchableOpacity>
           )}
@@ -84,15 +118,19 @@ export default function MessagesScreen() {
         keyExtractor={(m) => m.id}
         onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
         renderItem={({ item }) => {
-          const isMine = item.sender_id === session?.user.id
+          const isMine = item.sender_org_id === myOrg?.id
           return (
             <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs]}>
-              <Text style={styles.bubbleText}>{item.content}</Text>
+              <Text style={styles.bubbleText}>{item.body}</Text>
             </View>
           )
         }}
         contentContainerStyle={styles.messageList}
-        ListEmptyComponent={<Text style={styles.empty}>No messages yet.</Text>}
+        ListEmptyComponent={
+          <Text style={styles.empty}>
+            {myOrg ? 'No messages yet.' : 'Messaging is for verified venue owners.'}
+          </Text>
+        }
       />
 
       <View style={styles.inputRow}>

@@ -28,7 +28,8 @@ export default function EventsFeedScreen() {
     const { data, error: qError } = await supabase
       .from("events")
       .select("*")
-      .order("event_date", { ascending: true });
+      .eq("status", "published")
+      .order("starts_at", { ascending: true });
 
     if (qError) {
       setError(

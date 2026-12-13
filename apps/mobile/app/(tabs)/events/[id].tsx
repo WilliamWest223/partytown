@@ -27,7 +27,7 @@ export default function EventDetailScreen() {
   if (loading) return <View style={styles.center}><ActivityIndicator color="#DC2626" size="large" /></View>
   if (!event) return <View style={styles.center}><Text style={styles.error}>Event not found.</Text></View>
 
-  const date = new Date(event.event_date)
+  const date = new Date(event.starts_at)
   const formatted = date.toLocaleDateString('en-US', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
     hour: 'numeric', minute: '2-digit',

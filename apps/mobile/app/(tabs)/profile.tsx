@@ -5,9 +5,8 @@ import { supabase } from '../../lib/supabaseClient'
 
 const ROLE_LABELS: Record<string, string> = {
   student: 'Student',
-  verified_bar: 'Verified Bar',
-  verified_frat: 'Verified Frat',
-  admin: 'Admin',
+  verified: 'Verified',
+  super_admin: 'Admin',
 }
 
 export default function ProfileScreen() {
