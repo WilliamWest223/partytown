@@ -10,7 +10,6 @@ export const DEFAULT_REDIRECT_PATH = "/dashboard";
 export function safeNextPath(next: string | null | undefined): string {
   if (!next || !next.startsWith("/")) return DEFAULT_REDIRECT_PATH;
   if (next.startsWith("//") || next.startsWith("/\\")) return DEFAULT_REDIRECT_PATH;
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f\\]/.test(next)) return DEFAULT_REDIRECT_PATH;
   return next;
 }
