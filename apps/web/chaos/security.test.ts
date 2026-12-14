@@ -90,10 +90,9 @@ describe("canCreateEvents (role boundary)", () => {
     expect(canCreateEvents(null)).toBe(false);
   });
 
-  it("allows venue and admin roles", () => {
-    expect(canCreateEvents("verified_bar")).toBe(true);
-    expect(canCreateEvents("verified_frat")).toBe(true);
-    expect(canCreateEvents("admin")).toBe(true);
+  it("allows verified and super_admin roles", () => {
+    expect(canCreateEvents("verified")).toBe(true);
+    expect(canCreateEvents("super_admin")).toBe(true);
   });
 });
 

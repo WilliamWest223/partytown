@@ -99,9 +99,9 @@ describe("role gate", () => {
     expect(canCreateEvents("student" as UserRole)).toBe(false);
   });
 
-  it("allows venue and admin roles", () => {
-    expect(canCreateEvents("verified_bar")).toBe(true);
-    expect(canCreateEvents("admin")).toBe(true);
+  it("allows verified and super_admin roles", () => {
+    expect(canCreateEvents("verified")).toBe(true);
+    expect(canCreateEvents("super_admin")).toBe(true);
   });
 });
 
