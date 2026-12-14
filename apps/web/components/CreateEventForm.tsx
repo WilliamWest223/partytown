@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect } from "react";
 
 import { createEvent, type CreateEventState } from "@/app/actions";
@@ -8,12 +9,14 @@ const initial: CreateEventState = { ok: false };
 
 export function CreateEventForm() {
   const [state, formAction, pending] = useActionState(createEvent, initial);
+  const router = useRouter();
 
   useEffect(() => {
     if (state.ok) {
-      window.location.assign("/dashboard");
+      router.push("/dashboard");
+      router.refresh();
     }
-  }, [state.ok]);
+  }, [state.ok, router]);
 
   return (
     <form
