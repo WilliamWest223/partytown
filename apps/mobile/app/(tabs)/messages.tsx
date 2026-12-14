@@ -1,58 +1,80 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useCallback } from 'react'
 import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native'
 import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../../lib/AuthContext'
 
-type Message = {
-  id: string
-  content: string
-  sender_id: string
-  receiver_id: string
-  created_at: string
-  sender: { email: string } | null
-  receiver: { email: string } | null
-}
-
-type VerifiedUser = { id: string; email: string }
+// Messaging is org-to-org (conversations + messages), same model as the web app.
+type Message = { id: string; body: string; sender_org_id: string; created_at: string }
+type Conversation = { id: string; otherOrgId: string; otherName: string }
 
 export default function MessagesScreen() {
   const { session } = useAuth()
+  const [orgId, setOrgId] = useState<string | null>(null)
+  const [conversations, setConversations] = useState<Conversation[]>([])
+  const [selected, setSelected] = useState<Conversation | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
-  const [verifiedUsers, setVerifiedUsers] = useState<VerifiedUser[]>([])
-  const [selectedUser, setSelectedUser] = useState<VerifiedUser | null>(null)
   const [content, setContent] = useState('')
   const flatListRef = useRef<FlatList>(null)
 
   useEffect(() => {
     if (!session?.user) return
-    supabase
-      .from('users')
-      .select('id, email')
-      .in('role', ['verified_bar', 'verified_frat', 'admin'])
-      .neq('id', session.user.id)
-      .then(({ data }) => setVerifiedUsers(data ?? []))
-    loadMessages()
+    ;(async () => {
+      const { data: org } = await supabase
+        .from('organizations')
+        .select('id')
+        .eq('owner_id', session.user.id)
+        .eq('is_verified', true)
+        .maybeSingle()
+      if (!org) return
+      setOrgId(org.id)
+      const { data: convs } = await supabase
+        .from('conversations')
+        .select('id, participant_a, participant_b')
+        .or(`participant_a.eq.${org.id},participant_b.eq.${org.id}`)
+        .order('created_at', { ascending: false })
+      const others = (convs ?? []).map((c) => ({
+        id: c.id,
+        otherOrgId: c.participant_a === org.id ? c.participant_b : c.participant_a,
+      }))
+      const { data: orgs } = others.length
+        ? await supabase.from('organizations').select('id, name').in('id', others.map((o) => o.otherOrgId))
+        : { data: [] as { id: string; name: string }[] }
+      const names = new Map((orgs ?? []).map((o) => [o.id, o.name]))
+      setConversations(others.map((o) => ({ ...o, otherName: names.get(o.otherOrgId) ?? 'Venue' })))
+    })()
   }, [session])
 
-  async function loadMessages() {
-    if (!session?.user) return
+  const loadMessages = useCallback(async () => {
+    if (!selected) return
     const { data } = await supabase
       .from('messages')
-      .select('*, sender:users!messages_sender_id_fkey(email), receiver:users!messages_receiver_id_fkey(email)')
-      .or(`sender_id.eq.${session.user.id},receiver_id.eq.${session.user.id}`)
+      .select('id, body, sender_org_id, created_at')
+      .eq('conversation_id', selected.id)
       .order('created_at', { ascending: true })
-    setMessages((data as unknown as Message[]) ?? [])
-  }
+    setMessages(data ?? [])
+  }, [selected])
+
+  useEffect(() => {
+    loadMessages()
+  }, [loadMessages])
 
   async function handleSend() {
-    if (!content.trim() || !selectedUser || !session?.user) return
+    if (!content.trim() || !selected || !orgId) return
     await supabase.from('messages').insert({
-      sender_id: session.user.id,
-      receiver_id: selectedUser.id,
-      content: content.trim(),
+      conversation_id: selected.id,
+      sender_org_id: orgId,
+      body: content.trim(),
     })
     setContent('')
     loadMessages()
+  }
+
+  if (session?.user && !orgId) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.empty}>Messaging is for verified venues.</Text>
+      </View>
+    )
   }
 
   return (
@@ -61,15 +83,15 @@ export default function MessagesScreen() {
         <Text style={styles.toLabel}>To:</Text>
         <FlatList
           horizontal
-          data={verifiedUsers}
-          keyExtractor={(u) => u.id}
+          data={conversations}
+          keyExtractor={(c) => c.id}
           renderItem={({ item }) => (
             <TouchableOpacity
-              style={[styles.userPill, selectedUser?.id === item.id && styles.userPillActive]}
-              onPress={() => setSelectedUser(item)}
+              style={[styles.userPill, selected?.id === item.id && styles.userPillActive]}
+              onPress={() => setSelected(item)}
             >
-              <Text style={[styles.userPillText, selectedUser?.id === item.id && styles.userPillTextActive]}>
-                {item.email.split('@')[0]}
+              <Text style={[styles.userPillText, selected?.id === item.id && styles.userPillTextActive]}>
+                {item.otherName}
               </Text>
             </TouchableOpacity>
           )}
@@ -84,15 +106,15 @@ export default function MessagesScreen() {
         keyExtractor={(m) => m.id}
         onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
         renderItem={({ item }) => {
-          const isMine = item.sender_id === session?.user.id
+          const isMine = item.sender_org_id === orgId
           return (
             <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs]}>
-              <Text style={styles.bubbleText}>{item.content}</Text>
+              <Text style={styles.bubbleText}>{item.body}</Text>
             </View>
           )
         }}
         contentContainerStyle={styles.messageList}
-        ListEmptyComponent={<Text style={styles.empty}>No messages yet.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{selected ? 'No messages yet.' : conversations.length ? 'Pick a conversation.' : 'No conversations yet.'}</Text>}
       />
 
       <View style={styles.inputRow}>

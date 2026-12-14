@@ -23,7 +23,7 @@ export function EventCard({ event }: { event: EventRow }) {
           <Text style={styles.title} numberOfLines={2}>
             {event.title}
           </Text>
-          <Text style={styles.when}>{formatEventWhen(event.event_date)}</Text>
+          <Text style={styles.when}>{formatEventWhen(event.starts_at)}</Text>
         </View>
         <View style={styles.pill}>
           <Text style={styles.pillText}>Event</Text>
