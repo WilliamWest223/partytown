@@ -37,3 +37,8 @@ screenshot-*.jpg
 
 # Superpowers / AI planning docs
 docs/superpowers/
+
+# project-scaffold
+CLAUDE.local.md
+.claude/settings.local.json
+.hnic/
