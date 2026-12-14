@@ -67,12 +67,24 @@ export default function CreateEventScreen() {
     }
 
     setSubmitting(true);
+    // Events belong to an organization; RLS only allows owners of a verified one.
+    const { data: org } = await supabase
+      .from("organizations")
+      .select("id")
+      .eq("owner_id", user.id)
+      .eq("is_verified", true)
+      .maybeSingle();
+    if (!org) {
+      setSubmitting(false);
+      setError("Only verified venue owners can create events.");
+      return;
+    }
     const row: TablesInsert<"events"> = {
+      org_id: org.id,
       title: parsed.value.title,
       description: parsed.value.description,
       location: parsed.value.location,
-      event_date: parsed.value.eventDateIso,
-      created_by: user.id,
+      starts_at: parsed.value.eventDateIso,
     };
 
     const { error: insertError } = await supabase.from("events").insert(row);

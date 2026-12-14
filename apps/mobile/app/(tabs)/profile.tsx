@@ -1,18 +1,15 @@
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
 import { useAuth } from '../../lib/AuthContext'
-import { useRole } from '../../lib/useRole'
 import { supabase } from '../../lib/supabaseClient'
 
 const ROLE_LABELS: Record<string, string> = {
   student: 'Student',
-  verified_bar: 'Verified Bar',
-  verified_frat: 'Verified Frat',
-  admin: 'Admin',
+  verified: 'Verified Venue',
+  super_admin: 'Admin',
 }
 
 export default function ProfileScreen() {
-  const { session } = useAuth()
-  const { role } = useRole()
+  const { session, role } = useAuth()
 
   async function handleLogout() {
     await supabase.auth.signOut()

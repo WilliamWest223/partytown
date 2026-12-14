@@ -10,12 +10,11 @@ export default function SignupScreen() {
 
   async function handleSignup() {
     setLoading(true)
-    const { data, error } = await supabase.auth.signUp({ email, password })
+    const { error } = await supabase.auth.signUp({ email, password })
     if (error) {
       Alert.alert('Error', error.message)
-    } else if (data.user) {
-      await supabase.from('users').insert({ id: data.user.id, email })
     }
+    // The profile row is created by the handle_new_user trigger on signup.
     setLoading(false)
   }
 

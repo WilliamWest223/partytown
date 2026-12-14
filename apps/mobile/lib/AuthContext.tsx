@@ -29,7 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const syncRoleForUser = useCallback(async (userId: string) => {
     const { data, error } = await supabase
-      .from("users")
+      .from("profiles")
       .select("role")
       .eq("id", userId)
       .maybeSingle();
