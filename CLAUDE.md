@@ -137,3 +137,7 @@ npm start
 ```
 
 Use the **same** Supabase project and the same demo credentials if you test on device/simulator.
+
+## Shared agent instructions
+
+@AGENTS.md
