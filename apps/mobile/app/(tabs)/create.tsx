@@ -85,6 +85,7 @@ export default function CreateEventScreen() {
       description: parsed.value.description,
       location: parsed.value.location,
       starts_at: parsed.value.eventDateIso,
+      status: "published",
     };
 
     const { error: insertError } = await supabase.from("events").insert(row);

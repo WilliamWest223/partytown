@@ -102,4 +102,42 @@ describe("createEvent (server action chaos)", () => {
     expect(r.error).toBe("Could not create the event. Please try again.");
     expect(r.error).not.toMatch(/rls|violation/i);
   });
+
+  it("inserts a published event so it reaches the feed", async () => {
+    const { supabase, fromEvents } = mockSupabaseChain({
+      user: { id: "venue-1" },
+      org: { id: "org-1" },
+    });
+    mockCreateClient.mockResolvedValue(supabase as never);
+    const fd = new FormData();
+    fd.set("title", "  Friday Social  ");
+    fd.set("description", "");
+    fd.set("location", "");
+    fd.set("starts_at", "2031-03-01T18:00:00.000Z");
+    const r = await createEvent({ ok: false }, fd);
+    expect(r).toEqual({ ok: true });
+    expect(fromEvents.insert).toHaveBeenCalledWith({
+      org_id: "org-1",
+      title: "Friday Social",
+      description: null,
+      location: null,
+      starts_at: "2031-03-01T18:00:00.000Z",
+      status: "published",
+    });
+  });
+
+  it("rejects over-long titles via the shared validator", async () => {
+    const { supabase, fromEvents } = mockSupabaseChain({
+      user: { id: "venue-1" },
+      org: { id: "org-1" },
+    });
+    mockCreateClient.mockResolvedValue(supabase as never);
+    const fd = new FormData();
+    fd.set("title", "A".repeat(501));
+    fd.set("starts_at", "2031-03-01T18:00:00.000Z");
+    const r = await createEvent({ ok: false }, fd);
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/too long/i);
+    expect(fromEvents.insert).not.toHaveBeenCalled();
+  });
 });
