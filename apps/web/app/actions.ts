@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
+import { validateCreateEventFields } from "../../../supabase/createEventValidation";
 import type { TablesInsert } from "../../../supabase/types";
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
@@ -84,25 +85,23 @@ export async function createEvent(
     };
   }
 
-  const title = String(formData.get("title") ?? "").trim();
-  const description = String(formData.get("description") ?? "").trim();
-  const location = String(formData.get("location") ?? "").trim();
-  const startsAtRaw = String(formData.get("starts_at") ?? "").trim();
+  const validated = validateCreateEventFields({
+    title: String(formData.get("title") ?? ""),
+    description: String(formData.get("description") ?? ""),
+    location: String(formData.get("location") ?? ""),
+    eventDateRaw: String(formData.get("starts_at") ?? ""),
+  });
+  if (!validated.ok) return { ok: false, error: validated.error };
+  const { title, description, location, eventDateIso } = validated.value;
 
-  if (!title) return { ok: false, error: "Title is required." };
-  if (!startsAtRaw) return { ok: false, error: "Date and time is required." };
-
-  const startsAt = new Date(startsAtRaw);
-  if (Number.isNaN(startsAt.getTime())) {
-    return { ok: false, error: "Invalid date and time." };
-  }
-
+  // Events go straight to the campus feed (dashboard lists status='published').
   const row: TablesInsert<"events"> = {
     org_id: org.id,
     title,
-    description: description.length > 0 ? description : null,
+    description,
     location: location.length > 0 ? location : null,
-    starts_at: startsAt.toISOString(),
+    starts_at: eventDateIso,
+    status: "published",
   };
 
   const { error } = await supabase.from("events").insert(row);

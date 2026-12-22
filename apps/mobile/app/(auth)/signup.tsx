@@ -10,6 +10,7 @@ export default function SignupScreen() {
 
   async function handleSignup() {
     setLoading(true)
+    // The profiles row is created server-side by the handle_new_user trigger.
     const { error } = await supabase.auth.signUp({ email, password })
     if (error) {
       Alert.alert('Error', error.message)
